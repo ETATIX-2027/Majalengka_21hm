@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#00054a">
+<meta name="robots" content="noindex">
+<title>Pendaftaran Berhasil — MAJALENGKA HALF MARATHON 21.1</title>
+<meta name="description" content="Konfirmasi pendaftaran peserta MAJALENGKA HALF MARATHON 21.1. Pembayaran Anda sedang diverifikasi panitia.">
+<link rel="icon" type="image/png" sizes="512x512" href="assets/icons/FAVICON.png">
+<link rel="apple-touch-icon" href="assets/icons/FAVICON.png">
+<link rel="stylesheet" href="css/fonts.css">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:0 0 calc(24px + env(safe-area-inset-bottom));
+    font-family:'Titillium Web','Segoe UI',Arial,sans-serif;
+    background:
+        radial-gradient(circle at top,#121c67 0%,transparent 45%),
+        linear-gradient(135deg,#02030f,#00054a,#02030f);
+    color:#fff;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+    -webkit-tap-highlight-color:transparent
+}
+
+.bg-glow{position:fixed;width:380px;height:380px;background:#d4af37;filter:blur(160px);opacity:.13;border-radius:50%;top:-130px;right:-110px;pointer-events:none}
+.bg-glow-2{position:fixed;width:300px;height:300px;background:#121c67;filter:blur(140px);opacity:.2;border-radius:50%;bottom:-100px;left:-80px;pointer-events:none}
+
+.container{width:100%;max-width:480px;margin:auto;padding-inline:20px;position:relative;z-index:1}
+
+.brand-header{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:22px;text-align:center}
+.brand-logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none}
+.brand-logo img{width:34px;height:34px;object-fit:contain}
+.brand-logo span{font-size:15px;font-weight:800;letter-spacing:.22em;color:#fff;text-transform:uppercase}
+.event-name{font-size:12px;font-weight:600;letter-spacing:.12em;color:#aeb8c8;text-transform:uppercase}
+.event-meta{font-size:11px;color:#7f8ba0;letter-spacing:.05em}
+
+.success-card{position:relative;padding:42px 28px;text-align:center;border:1px solid rgba(212,175,55,.35);border-radius:24px;background:rgba(255,255,255,.055);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 25px 80px rgba(2,3,15,.55),inset 0 1px 0 rgba(255,255,255,.06);animation:fadeUp .8s ease}
+.success-card::before{content:"";position:absolute;top:0;left:9%;right:9%;height:2px;background:linear-gradient(90deg,transparent,#f4d77d,#d4af37,#f4d77d,transparent);border-radius:0 0 4px 4px}
+
+.icon-wrapper{width:96px;height:96px;margin:0 auto 26px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #d4af37;background:rgba(212,175,55,.12);box-shadow:0 0 35px rgba(212,175,55,.2);animation:pulse 2s infinite;position:relative}
+.icon-wrapper svg{width:46px;height:46px;stroke:#f4d77d;stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+h1{font-size:30px;font-weight:900;letter-spacing:1px;margin-bottom:12px;background:linear-gradient(90deg,#fff8d1,#f4d77d);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+
+.subtitle{color:#c4cbd8;font-size:15px;line-height:1.7;margin-bottom:26px}
+
+.status-badge{display:inline-block;padding:7px 18px;border-radius:999px;background:rgba(212,175,55,.1);border:1px solid rgba(212,175,55,.3);color:#f4d77d;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;margin-bottom:26px}
+.status-badge.confirmed{background:rgba(56,178,122,.12);border-color:rgba(56,178,122,.45);color:#5fe0a8}
+.status-badge.rejected{background:rgba(224,102,102,.12);border-color:rgba(224,102,102,.45);color:#f19a9a}
+
+.order-box{padding:4px 6px;border-radius:16px;border:1px solid rgba(212,175,55,.3);background:rgba(212,175,55,.07);margin-bottom:24px;text-align:left}
+.order-box h2{font-size:13px;color:#f4d77d;font-weight:800;letter-spacing:.1em;text-transform:uppercase;text-align:center;padding:14px 8px 10px}
+.order-row{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:9px 14px;border-bottom:1px dashed rgba(212,175,55,.18);font-size:13.5px}
+.order-row:last-child{border-bottom:0}
+.order-row dt{color:#aeb8c8;font-weight:600;flex:none}
+.order-row dd{color:#fff;font-weight:700;text-align:right;word-break:break-word}
+.order-row dd.mono{font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.order-row.total dd{color:#f4d77d;font-size:16px}
+
+.loading-box{padding:26px 18px;border-radius:16px;border:1px solid rgba(212,175,55,.3);background:rgba(212,175,55,.07);margin-bottom:24px;font-size:14px;color:#c4cbd8}
+.loading-box .mini-spinner{width:34px;height:34px;margin:0 auto 12px;border-radius:50%;border:4px solid rgba(212,175,55,.25);border-top-color:#f4d77d;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.email-box{padding:22px 18px;border-radius:16px;border:1px solid rgba(212,175,55,.3);background:rgba(212,175,55,.07);margin-bottom:22px}
+.email-icon{font-size:30px;margin-bottom:10px;line-height:1}
+.email-box h2{font-size:16px;color:#f4d77d;margin-bottom:10px;font-weight:800;letter-spacing:.06em}
+.email-box p{font-size:13.5px;color:#e0e4eb;line-height:1.8}
+.email-box strong{color:#f4d77d;word-break:break-all}
+
+.rejection-box{display:none;text-align:left;padding:16px 18px;border-radius:16px;border:1px solid rgba(224,102,102,.4);background:rgba(224,102,102,.1);margin-bottom:22px}
+.rejection-box.show{display:block}
+.rejection-box h2{font-size:13px;color:#f19a9a;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.rejection-box p{font-size:13.5px;color:#e0e4eb;line-height:1.7}
+
+.warning{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:14px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);border-radius:12px;margin-bottom:22px}
+.warning-icon{font-size:19px;line-height:1}
+.warning p{font-size:12px;color:#aeb8c8;line-height:1.7}
+.warning strong{color:#f4d77d}
+
+.cs-contact{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px;margin-bottom:22px;border-radius:12px;background:rgba(18,28,103,.3);border:1px solid rgba(212,175,55,.2);font-size:13px;color:#c4cbd8}
+.cs-contact a{color:#f4d77d;font-weight:700;text-decoration:none}
+.cs-contact a:hover{text-decoration:underline}
+.cs-contact svg{width:18px;height:18px;flex:none;fill:#f4d77d}
+
+.actions{display:grid;gap:10px}
+.btn-home{display:block;width:100%;padding:15px;border-radius:12px;text-decoration:none;font-size:14px;font-weight:800;letter-spacing:.8px;color:#15100a;background:linear-gradient(135deg,#f4d77d,#d4af37);box-shadow:0 8px 25px rgba(212,175,55,.2);transition:transform .25s ease,box-shadow .25s ease;text-align:center}
+.btn-home:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(212,175,55,.35)}
+.btn-home:active{transform:translateY(0)}
+.btn-secondary{display:block;width:100%;padding:14px;border-radius:12px;text-decoration:none;font-size:13px;font-weight:700;letter-spacing:.4px;color:#e6e9f4;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);transition:background .25s ease;text-align:center}
+.btn-secondary:hover{background:rgba(255,255,255,.12)}
+
+.footer{margin-top:24px;font-size:11px;color:#7f8ba0;letter-spacing:1px;line-height:1.7;text-align:center}
+.footer b{color:#aeb8c8}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+@keyframes pulse{0%,100%{box-shadow:0 0 20px rgba(212,175,55,.15)}50%{box-shadow:0 0 40px rgba(212,175,55,.4)}}
+
+@media(max-width:480px){
+.success-card{padding:34px 20px}
+h1{font-size:26px}
+.order-row{font-size:12.5px}
+}
+
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="bg-glow" aria-hidden="true"></div>
+<div class="bg-glow-2" aria-hidden="true"></div>
+
+<div class="container">
+
+    <header class="brand-header">
+        <a class="brand-logo" href="index.html" aria-label="DitiketinAja — kembali ke halaman event">
+            <img src="assets/images/logo-putih.png" alt="Logo DitiketinAja" width="34" height="34" decoding="async">
+            <span>DitiketinAja</span>
+        </a>
+        <div class="event-name">MAJALENGKA HALF MARATHON 21.1</div>
+        <div class="event-meta">Minggu, 18 Juli 2027 · Majalengka Kota</div>
+    </header>
+
+    <main class="success-card">
+
+        <div class="icon-wrapper" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M5 12.5L10 17L20 7"></path></svg>
+        </div>
+
+        <h1 id="main-heading">PENDAFTARAN BERHASIL!</h1>
+
+        <p class="subtitle" id="main-subtitle">
+            Data pendaftaran dan bukti pembayaran Anda telah berhasil kami terima.
+            Terima kasih telah mendaftar pada MAJALENGKA HALF MARATHON 21.1.
+        </p>
+
+        <div class="status-badge" id="status-badge">PENDING — Menunggu Verifikasi Pembayaran</div>
+
+        <div class="loading-box" id="loading-box">
+            <div class="mini-spinner" aria-hidden="true"></div>
+            Memuat data pendaftaran dari server…
+        </div>
+
+        <section class="order-box" id="order-box" hidden aria-labelledby="order-title">
+            <h2 id="order-title">Detail Pendaftaran</h2>
+            <dl id="order-rows"></dl>
+        </section>
+
+        <div class="rejection-box" id="rejection-box">
+            <h2>Alasan Penolakan</h2>
+            <p id="rejection-reason"></p>
+        </div>
+
+        <div class="email-box" id="email-box">
+            <div class="email-icon" aria-hidden="true">✉️</div>
+            <h2>PERIKSA EMAIL ANDA</h2>
+            <p>
+                Konfirmasi pendaftaran akan dikirimkan ke alamat email
+                <strong id="participant-email">email yang Anda daftarkan</strong>.
+                Mohon tunggu beberapa menit apabila email belum masuk.
+            </p>
+            <p style="margin-top:12px">
+                Jika email tidak ditemukan, <strong>periksa juga folder SPAM, JUNK, atau PROMOSI</strong>.
+            </p>
+        </div>
+
+        <div class="warning" id="pending-warning">
+            <div class="warning-icon" aria-hidden="true">⚠️</div>
+            <p>
+                <strong>INFORMASI PENTING:</strong><br>
+                Status pesanan Anda adalah <strong>PENDING</strong> — bukti pembayaran QRIS sedang diverifikasi panitia (±1×24 jam).
+                Setelah verifikasi berhasil, kode unik BIB dan E-Ticket akan dikirim melalui email.
+            </p>
+        </div>
+
+        <div class="cs-contact">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 3.5A11.9 11.9 0 0 0 12.05 0C5.47 0 .12 5.35.12 11.93c0 2.1.55 4.15 1.59 5.96L.02 24l6.25-1.64a11.86 11.86 0 0 0 5.78 1.49h.01c6.58 0 11.93-5.35 11.93-11.93 0-3.19-1.24-6.19-3.49-8.42ZM12.06 21.8h-.01a9.84 9.84 0 0 1-5.02-1.37l-.36-.21-3.71.97.99-3.62-.23-.37a9.88 9.88 0 1 1 8.34 4.6Z"/></svg>
+            <span>Butuh bantuan? Hubungi CS: <a href="https://wa.me/628112344742">+62 811-2344-742</a></span>
+        </div>
+
+        <div class="actions">
+            <a href="index.html" class="btn-home">KEMBALI KE HALAMAN EVENT</a>
+            <a href="pages/jelajahi-event.html" class="btn-secondary">Jelajahi event lainnya</a>
+        </div>
+
+        <div class="footer">
+            © 2026 <b>DitiketinAja</b> — MAJALENGKA HALF MARATHON 21.1<br>
+            ALL RIGHTS RESERVED
+        </div>
+
+    </main>
+
+</div>
+
+<script src="config/config.js"></script>
+<script src="js/vendor/supabase.js"></script>
+<script src="js/supabase-client.js"></script>
+<script src="js/success.js"></script>
+</body>
+</html>

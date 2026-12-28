@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Masuk Admin · MAJALENGKA HALF MARATHON 21.1</title>
+<link rel="icon" type="image/png" sizes="512x512" href="../assets/icons/FAVICON.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="login-body">
+
+<main class="login-card">
+  <div class="login-brand">
+    <img src="../assets/images/logo-hitam.png" alt="DitiketinAja" width="52" height="52">
+    <strong>Panel Panitia</strong>
+    <span>MAJALENGKA HALF MARATHON 21.1 · DitiketinAja</span>
+  </div>
+
+  <div class="login-error" id="login-error" role="alert"></div>
+
+  <form id="login-form" class="stack" style="display:grid;gap:14px">
+    <label>Email Admin<input type="email" id="login-email" autocomplete="username" required placeholder="admin@domain.com"></label>
+    <label>Kata Sandi<input type="password" id="login-password" autocomplete="current-password" required minlength="6" placeholder="••••••••"></label>
+    <button class="button" type="submit" id="login-submit">Masuk</button>
+  </form>
+
+  <p class="login-note">
+    Hanya akun admin terdaftar di Supabase yang dapat mengakses panel ini.<br>
+    Pendaftaran admin publik tidak tersedia.
+  </p>
+</main>
+
+<script src="../config/config.js"></script>
+<script src="../js/vendor/supabase.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="../js/admin/admin-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var form = document.getElementById("login-form");
+  var errBox = document.getElementById("login-error");
+  var submitBtn = document.getElementById("login-submit");
+
+  function showError(msg) {
+    errBox.textContent = msg;
+    errBox.classList.add("show");
+  }
+
+  var params = new URLSearchParams(window.location.search);
+  if (params.get("err") === "forbidden") {
+    showError("Akun ini tidak memiliki hak akses admin.");
+  }
+
+  if (!window.SB) {
+    showError("Konfigurasi Supabase tidak termuat. Periksa config/config.js.");
+    return;
+  }
+
+  window.SB.auth.getSession().then(async function (session) {
+    if (session && session.data && session.data.session) {
+      if (await window.AdminCore.checkAdmin()) {
+        window.location.replace("dashboard.html");
+      } else {
+        await window.SB.auth.signOut();
+      }
+    }
+  });
+
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+    errBox.classList.remove("show");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Memeriksa…";
+
+    try {
+      var email = document.getElementById("login-email").value.trim();
+      var password = document.getElementById("login-password").value;
+
+      var res = await window.SB.auth.signInWithPassword({ email: email, password: password });
+      if (res.error) {
+        showError("Email atau kata sandi salah.");
+        return;
+      }
+
+      var isAdmin = await window.AdminCore.checkAdmin();
+      if (!isAdmin) {
+        await window.SB.auth.signOut();
+        showError("Akun ini tidak memiliki hak akses admin.");
+        return;
+      }
+
+      window.location.replace("dashboard.html");
+    } catch (e) {
+      showError("Gagal masuk: " + (e.message || e));
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Masuk";
+    }
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Pengaturan Admin · MAJALENGKA HALF MARATHON 21.1</title>
+<link rel="icon" type="image/png" sizes="512x512" href="../assets/icons/FAVICON.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="admin-shell">
+  <div class="admin-main">
+    <div class="admin-topbar">
+      <h1>Pengaturan Admin</h1>
+    </div>
+
+    <div class="admin-card">
+      <h2>Akun Admin</h2>
+      <dl class="detail-grid">
+        <div><dt>Email (Supabase Auth)</dt><dd id="acc-email">–</dd></div>
+        <div><dt>Login terakhir</dt><dd id="acc-last">–</dd></div>
+        <div><dt>Role</dt><dd>Admin (terverifikasi server-side)</dd></div>
+        <div><dt>ID Pengguna</dt><dd class="mono" id="acc-id">–</dd></div>
+      </dl>
+      <p style="font-size:.85rem;color:var(--text-secondary,#607084);margin:12px 0 0">
+        Penggantian email admin dilakukan melalui Supabase Dashboard → Authentication → Users
+        (perubahan tetap mempertahankan role admin yang terikat pada UID).
+      </p>
+    </div>
+
+    <div class="admin-card">
+      <h2>Ubah Kata Sandi</h2>
+      <form id="password-form" class="stack" style="display:grid;gap:12px;max-width:420px">
+        <label>Kata sandi baru (min. 8 karakter)<input type="password" id="new-password" minlength="8" autocomplete="new-password" required placeholder="••••••••"></label>
+        <label>Ulangi kata sandi baru<input type="password" id="new-password2" minlength="8" autocomplete="new-password" required placeholder="••••••••"></label>
+        <button class="button" type="submit" style="justify-self:start">Simpan Kata Sandi Baru</button>
+      </form>
+    </div>
+
+    <div class="admin-card">
+      <h2>Notifikasi</h2>
+      <form id="settings-form" class="stack" style="display:grid;gap:12px;max-width:520px">
+        <label>Email tujuan notifikasi pendaftaran baru
+          <input type="email" id="notif-email" maxlength="100" placeholder="panitia@domainanda.com">
+        </label>
+        <label>Notifikasi pendaftaran baru
+          <select id="notif-enabled">
+            <option value="true">Aktif — kirim email setiap pendaftaran masuk</option>
+            <option value="false">Nonaktif</option>
+          </select>
+        </label>
+        <button class="button" type="submit" style="justify-self:start">Simpan Pengaturan</button>
+      </form>
+      <p style="font-size:.82rem;color:var(--text-secondary,#607084);margin:12px 0 0">
+        Email notifikasi hanya berfungsi setelah RESEND_API_KEY &amp; EMAIL_FROM diisi pada
+        secrets Edge Function (lihat docs/EMAIL_WHATSAPP.md).
+      </p>
+    </div>
+
+    <div class="admin-card">
+      <h2>Log Aktivitas Admin</h2>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Waktu</th><th>Admin</th><th>Aksi</th><th>Detail</th></tr></thead>
+          <tbody id="log-body"><tr><td colspan="4" class="empty-state">Memuat…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../config/config.js"></script>
+<script src="../js/vendor/supabase.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="../js/admin/admin-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var A = function () { return window.AdminCore; };
+
+  document.getElementById("password-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    var p1 = document.getElementById("new-password").value;
+    var p2 = document.getElementById("new-password2").value;
+    if (p1 !== p2) { A().toast("Kata sandi tidak sama.", "error"); return; }
+    try {
+      var res = await window.SB.auth.updateUser({ password: p1 });
+      if (res.error) throw new Error(res.error.message);
+      A().toast("Kata sandi berhasil diperbarui.", "success");
+      e.target.reset();
+    } catch (err) {
+      A().toast("Gagal mengubah kata sandi: " + (err.message || err), "error");
+    }
+  });
+
+  document.getElementById("settings-form").addEventListener("submit", async function (e) {
+    e.preventDefault();
+    try {
+      await A().callAdmin("admin-update-settings", {
+        settings: {
+          admin_notification_email: document.getElementById("notif-email").value.trim(),
+          notify_new_registration: document.getElementById("notif-enabled").value,
+        },
+      });
+      A().toast("Pengaturan notifikasi tersimpan.", "success");
+    } catch (err) {
+      A().toast("Gagal menyimpan: " + (err.message || err), "error");
+    }
+  });
+
+  async function loadLogs() {
+    var body = document.getElementById("log-body");
+    try {
+      var res = await window.SB
+        .from("admin_activity_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(20);
+      var data = res.data || [];
+      if (data.length === 0) {
+        body.innerHTML = '<tr><td colspan="4" class="empty-state">Belum ada aktivitas.</td></tr>';
+        return;
+      }
+      var actionLabel = {
+        confirm_payment: "Konfirmasi pembayaran",
+        reject_payment: "Tolak pembayaran",
+        resend_ticket: "Kirim ulang tiket",
+        dispatch_deliveries: "Proses antrean kirim",
+        update_settings: "Perbarui pengaturan",
+      };
+      body.innerHTML = data.map(function (l) {
+        var detail = "";
+        if (l.details) {
+          try {
+            var d = typeof l.details === "string" ? JSON.parse(l.details) : l.details;
+            var parts = [];
+            if (d.ticket_number) parts.push("tiket " + d.ticket_number);
+            if (d.reason) parts.push("alasan: " + d.reason);
+            if (typeof d.sent === "number") parts.push(d.sent + " terkirim");
+            if (Array.isArray(d.updated_keys)) parts.push(d.updated_keys.join(", "));
+            detail = parts.join(" · ");
+          } catch (e) {}
+        }
+        return "<tr><td>" + A().fmtDateTime(l.created_at) + "</td>" +
+          "<td>" + A().esc(l.admin_email) + "</td>" +
+          "<td>" + A().esc(actionLabel[l.action] || l.action) + "</td>" +
+          '<td style="font-size:.8rem">' + A().esc(detail) + "</td></tr>";
+      }).join("");
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="4" class="empty-state">Gagal memuat log.</td></tr>';
+    }
+  }
+
+  (async function init() {
+    var user;
+    try { user = await A().guard(); } catch (e) { return; }
+    A().renderChrome("settings.html", user.email);
+
+    document.getElementById("acc-email").textContent = user.email || "-";
+    document.getElementById("acc-id").textContent = user.id || "-";
+    document.getElementById("acc-last").textContent = A().fmtDateTime(user.last_sign_in_at);
+
+    try {
+      var res = await window.SB.from("admin_settings").select("key, value");
+      var map = {};
+      (res.data || []).forEach(function (s) { map[s.key] = s.value; });
+      document.getElementById("notif-email").value = map.admin_notification_email || "";
+      document.getElementById("notif-enabled").value = map.notify_new_registration === "false" ? "false" : "true";
+    } catch (e) { /* pengaturan opsional */ }
+
+    loadLogs();
+  })();
+})();
+</script>
+</body>
+</html>

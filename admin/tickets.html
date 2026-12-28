@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Manajemen E-Ticket · MAJALENGKA HALF MARATHON 21.1</title>
+<link rel="icon" type="image/png" sizes="512x512" href="../assets/icons/FAVICON.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="admin-shell">
+  <div class="admin-main">
+    <div class="admin-topbar">
+      <h1>Manajemen E-Ticket</h1>
+      <div class="topbar-actions">
+        <button class="small-button" id="btn-dispatch" type="button">⚡ Proses Antrean Kiriman</button>
+        <button class="small-button secondary" id="btn-refresh" type="button">↻ Muat Ulang</button>
+      </div>
+    </div>
+
+    <p style="color:var(--text-secondary,#607084);margin:0 0 18px;font-size:.92rem">
+      Satu tiket per pendaftaran. Pengiriman ulang tidak pernah membuat tiket baru —
+      hanya mengantrekan kiriman email/WhatsApp baru.
+    </p>
+
+    <div class="admin-card">
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr>
+            <th>No. Tiket</th><th>No. Registrasi</th><th>Nama</th><th>Kategori</th>
+            <th>Diterbitkan</th><th>Email</th><th>WhatsApp</th><th>Aksi</th>
+          </tr></thead>
+          <tbody id="ticket-body"><tr><td colspan="8" class="empty-state">Memuat data…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="history-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="history-title">
+    <h2 id="history-title">Riwayat Pengiriman</h2>
+    <p class="modal-sub" id="history-sub"></p>
+    <div id="history-content"></div>
+    <div class="modal-actions">
+      <button class="button secondary" type="button" data-close-modal>Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script src="../config/config.js"></script>
+<script src="../js/vendor/supabase.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="../js/admin/admin-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var tickets = [];
+  var A = function () { return window.AdminCore; };
+
+  function deliveryBadge(deliveries, channel) {
+    var list = (deliveries || []).filter(function (d) { return d.channel === channel; });
+    if (list.length === 0) return '<span class="badge queued">–</span>';
+    var latest = list.sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; })[0];
+    return A().statusBadge(latest.status) +
+      (list.length > 1 ? ' <span style="font-size:.72rem;color:var(--text-secondary)">×' + list.length + "</span>" : "");
+  }
+
+  async function load() {
+    var body = document.getElementById("ticket-body");
+    body.innerHTML = '<tr><td colspan="8" class="empty-state">Memuat data…</td></tr>';
+    try {
+      var res = await window.SB
+        .from("tickets")
+        .select("*, registrations(full_name, registration_number, categories(name)), ticket_deliveries(channel, status, created_at, sent_at, error_message, recipient)")
+        .order("issued_at", { ascending: false })
+        .limit(100);
+      tickets = res.data || [];
+      if (tickets.length === 0) {
+        body.innerHTML = '<tr><td colspan="8" class="empty-state"><div class="es-icon">🎟️</div>Belum ada tiket diterbitkan. Terbitkan lewat Verifikasi Pembayaran.</td></tr>';
+        return;
+      }
+      body.innerHTML = tickets.map(function (t) {
+        return "<tr>" +
+          '<td class="mono">' + A().esc(t.ticket_number) + "</td>" +
+          '<td class="mono">' + A().esc(t.registrations ? t.registrations.registration_number : "-") + "</td>" +
+          "<td><strong>" + A().esc(t.registrations ? t.registrations.full_name : "-") + "</strong></td>" +
+          "<td>" + A().esc(t.registrations && t.registrations.categories ? t.registrations.categories.name : "-") + "</td>" +
+          "<td>" + A().fmtDateTime(t.issued_at) + "</td>" +
+          "<td>" + deliveryBadge(t.ticket_deliveries, "email") + "</td>" +
+          "<td>" + deliveryBadge(t.ticket_deliveries, "whatsapp") + "</td>" +
+          '<td><div class="row-actions">' +
+          '<button class="small-button secondary" type="button" data-download="' + t.id + '">PDF</button>' +
+          '<button class="small-button secondary" type="button" data-resend="' + t.id + '">Kirim ulang</button>' +
+          '<button class="small-button secondary" type="button" data-history="' + t.id + '">Riwayat</button>' +
+          "</div></td></tr>";
+      }).join("");
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="8" class="empty-state">Gagal memuat: ' + A().esc(e.message || e) + "</td></tr>";
+    }
+  }
+
+  async function downloadPdf(id) {
+    var t = tickets.find(function (x) { return x.id === id; });
+    if (!t || !t.pdf_path) {
+      A().toast("PDF tiket ini belum tersedia.", "error");
+      return;
+    }
+    try {
+      var url = await A().signedUrl("e-tickets", t.pdf_path, 3600);
+      window.open(url, "_blank", "noopener");
+    } catch (e) {
+      A().toast("Gagal membuka PDF: " + (e.message || e), "error");
+    }
+  }
+
+  async function resendTicket(id) {
+    var t = tickets.find(function (x) { return x.id === id; });
+    if (!t) return;
+    if (!window.confirm("Kirim ulang E-Ticket " + t.ticket_number + " via email & WhatsApp?")) return;
+    try {
+      var res = await A().callAdmin("resend-ticket", { ticket_id: id });
+      var msg = "Pengiriman diantrekan & diproses: " + res.dispatch.sent + " sukses, " + res.dispatch.failed + " gagal.";
+      if (res.dispatch.remaining > 0) msg += " Sisa antrean: " + res.dispatch.remaining + ".";
+      A().toast(msg, res.dispatch.failed > 0 ? "error" : "success");
+      load();
+    } catch (e) {
+      A().toast("Gagal kirim ulang: " + (e.message || e), "error");
+    }
+  }
+
+  function openHistory(id) {
+    var t = tickets.find(function (x) { return x.id === id; });
+    if (!t) return;
+    document.getElementById("history-sub").textContent = t.ticket_number;
+    var deliveries = t.ticket_deliveries || [];
+    if (deliveries.length === 0) {
+      document.getElementById("history-content").innerHTML =
+        '<p class="empty-state">Belum ada riwayat pengiriman.</p>';
+    } else {
+      document.getElementById("history-content").innerHTML =
+        '<div class="admin-table-wrap"><table class="admin-table"><thead><tr>' +
+        "<th>Kanal</th><th>Penerima</th><th>Status</th><th>Waktu</th><th>Catatan</th></tr></thead><tbody>" +
+        deliveries.map(function (d) {
+          return "<tr><td>" + (d.channel === "email" ? "Email" : "WhatsApp") + "</td>" +
+            "<td>" + A().esc(d.recipient) + "</td>" +
+            "<td>" + A().statusBadge(d.status) + "</td>" +
+            "<td>" + A().fmtDateTime(d.sent_at || d.created_at) + "</td>" +
+            "<td style=\"max-width:220px;font-size:.8rem;word-break:break-word\">" + A().esc(d.error_message || "-") + "</td></tr>";
+        }).join("") + "</tbody></table></div>";
+    }
+    document.getElementById("history-modal").hidden = false;
+  }
+
+  async function dispatchQueue() {
+    try {
+      var res = await A().callAdmin("dispatch-deliveries", { limit: 50 });
+      A().toast(
+        "Antrean diproses: " + res.processed + " diproses, " + res.sent + " terkirim, " +
+        res.failed + " gagal" + (res.remaining > 0 ? ", sisa " + res.remaining + " di antrean." : "."),
+        res.failed > 0 ? "error" : "success"
+      );
+      load();
+    } catch (e) {
+      A().toast("Gagal memproses antrean: " + (e.message || e), "error");
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    var d = event.target.closest("[data-download]");
+    if (d) { downloadPdf(d.dataset.download); return; }
+    var r = event.target.closest("[data-resend]");
+    if (r) { resendTicket(r.dataset.resend); return; }
+    var h = event.target.closest("[data-history]");
+    if (h) { openHistory(h.dataset.history); return; }
+    if (event.target.closest("[data-close-modal]") || event.target.classList.contains("modal-backdrop")) {
+      document.getElementById("history-modal").hidden = true;
+    }
+  });
+  document.getElementById("btn-refresh").addEventListener("click", load);
+  document.getElementById("btn-dispatch").addEventListener("click", dispatchQueue);
+
+  (async function init() {
+    var user;
+    try { user = await A().guard(); } catch (e) { return; }
+    A().renderChrome("tickets.html", user.email);
+    load();
+  })();
+})();
+</script>
+</body>
+</html>

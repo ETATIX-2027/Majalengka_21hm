@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Verifikasi Pembayaran · MAJALENGKA HALF MARATHON 21.1</title>
+<link rel="icon" type="image/png" sizes="512x512" href="../assets/icons/FAVICON.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="admin-shell">
+  <div class="admin-main">
+    <div class="admin-topbar">
+      <h1>Verifikasi Pembayaran</h1>
+      <div class="topbar-actions">
+        <button class="small-button secondary" id="btn-refresh" type="button">↻ Muat Ulang</button>
+      </div>
+    </div>
+
+    <p style="color:var(--text-secondary,#607084);margin:0 0 18px;font-size:.92rem">
+      Periksa bukti pembayaran QRIS peserta, lalu <strong>Konfirmasi</strong> untuk menerbitkan E-Ticket
+      atau <strong>Tolak</strong> bila bukti tidak valid. Semua tindakan dicatat di log aktivitas.
+    </p>
+
+    <div class="verify-grid" id="verify-grid">
+      <div class="empty-state">Memuat antrean verifikasi…</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="reject-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="reject-title">
+    <h2 id="reject-title">Tolak Pembayaran</h2>
+    <p class="modal-sub" id="reject-sub"></p>
+    <label>Alasan penolakan (dikirim ke peserta via email)<textarea id="reject-reason" rows="4" minlength="10" maxlength="500" required placeholder="Contoh: Nominal transfer tidak sesuai harga kategori. Silakan transfer sesuai nominal lalu kirim ulang bukti ke panitia."></textarea></label>
+    <div class="modal-actions">
+      <button class="button secondary" type="button" data-close-modal>Batal</button>
+      <button class="danger-button" id="reject-confirm" type="button" style="min-height:44px;flex:1;border-color:var(--danger,#ad3d39);background:var(--danger,#ad3d39);color:#fff">Tolak Pembayaran</button>
+    </div>
+  </div>
+</div>
+
+<script src="../config/config.js"></script>
+<script src="../js/vendor/supabase.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="../js/admin/admin-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var pending = [];
+  var rejectTarget = null;
+  var A = function () { return window.AdminCore; };
+
+  function proofHtml(p) {
+    if (!p || !p.file_path) {
+      return '<div class="vc-proof"><a href="#" onclick="return false">Bukti belum diunggah</a></div>';
+    }
+    var isImage = /\.(png|jpe?g|webp)$/i.test(p.file_path);
+    if (isImage) {
+      return '<div class="vc-proof"><img data-proof="' + A().esc(p.file_path) + '" alt="Bukti pembayaran" loading="lazy"></div>';
+    }
+    return '<div class="vc-proof"><a data-proof-link="' + A().esc(p.file_path) + '" href="#" target="_blank" rel="noopener">Lihat berkas bukti (PDF) ↗</a></div>';
+  }
+
+  function cardHtml(r) {
+    return '<article class="verify-card">' +
+      '<div class="vc-head"><div><strong>' + A().esc(r.full_name) + "</strong><br>" +
+      '<span class="mono" style="font-size:.82rem">' + A().esc(r.registration_number) + "</span></div>" +
+      A().statusBadge(r.status) + "</div>" +
+      '<div class="vc-meta">' +
+      A().esc(r.categories ? r.categories.name : "-") + " · " + A().rupiah.format(r.price_idr) + "<br>" +
+      "WA: " + A().esc(r.whatsapp) + " · Email: " + A().esc(r.email) + "<br>" +
+      "BIB: " + A().esc(r.bib_name) + " · Jersey: " + A().esc(r.jersey_size) + "<br>" +
+      "Daftar: " + A().fmtDateTime(r.created_at) +
+      "</div>" +
+      proofHtml(r.payment_proofs) +
+      '<div class="vc-actions">' +
+      '<button class="button" type="button" data-confirm="' + r.id + '">✓ Konfirmasi</button>' +
+      '<button class="danger-button" type="button" data-reject="' + r.id + '" style="min-height:40px;flex:1">✕ Tolak</button>' +
+      "</div></article>";
+  }
+
+  async function load() {
+    var grid = document.getElementById("verify-grid");
+    grid.innerHTML = '<div class="empty-state">Memuat antrean verifikasi…</div>';
+    try {
+      var res = await window.SB
+        .from("registrations")
+        .select("*, categories(name), payment_proofs(file_path, file_name)")
+        .eq("status", "pending")
+        .order("created_at", { ascending: true })
+        .limit(60);
+      pending = res.data || [];
+      if (pending.length === 0) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="es-icon">🎉</div>Tidak ada pembayaran menunggu verifikasi.</div>';
+        return;
+      }
+      grid.innerHTML = pending.map(cardHtml).join("");
+
+      for (var i = 0; i < pending.length; i++) {
+        var r = pending[i];
+        if (r.payment_proofs && r.payment_proofs.file_path) {
+          try {
+            var url = await A().signedUrl("payment-proofs", r.payment_proofs.file_path, 3600);
+            var img = grid.querySelector('[data-proof="' + CSS.escape(r.payment_proofs.file_path) + '"]');
+            if (img) img.src = url;
+            var link = grid.querySelector('[data-proof-link="' + CSS.escape(r.payment_proofs.file_path) + '"]');
+            if (link) link.href = url;
+          } catch (e) { /* preview opsional */ }
+        }
+      }
+    } catch (e) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">Gagal memuat: ' + A().esc(e.message || e) + "</div>";
+    }
+  }
+
+  async function confirmPayment(id) {
+    var r = pending.find(function (x) { return x.id === id; });
+    if (!r) return;
+    if (!window.confirm("Konfirmasi pembayaran " + r.registration_number + " (" + r.full_name + ") dan terbitkan E-Ticket?")) return;
+    try {
+      var res = await A().callAdmin("admin-confirm-payment", { registration_id: id });
+      if (res.already_confirmed) {
+        A().toast("Sudah dikonfirmasi sebelumnya — tiket: " + (res.ticket_number || "-"), "success");
+      } else {
+        var msg = "Pembayaran dikonfirmasi. Tiket " + res.ticket_number + " diterbitkan.";
+        if (res.dispatch) {
+          msg += " Kirim: " + res.dispatch.sent + " sukses, " + res.dispatch.failed + " gagal";
+          if (res.dispatch.failed > 0) msg += " (cek halaman E-Ticket untuk retry)";
+        }
+        A().toast(msg, "success");
+      }
+      load();
+    } catch (e) {
+      A().toast("Gagal konfirmasi: " + (e.message || e), "error");
+    }
+  }
+
+  function openReject(id) {
+    var r = pending.find(function (x) { return x.id === id; });
+    if (!r) return;
+    rejectTarget = r;
+    document.getElementById("reject-sub").textContent = r.registration_number + " · " + r.full_name;
+    document.getElementById("reject-reason").value = "";
+    document.getElementById("reject-modal").hidden = false;
+    document.getElementById("reject-reason").focus();
+  }
+
+  async function submitReject() {
+    var reason = document.getElementById("reject-reason").value.trim();
+    if (reason.length < 10) {
+      A().toast("Alasan penolakan minimal 10 karakter.", "error");
+      return;
+    }
+    try {
+      var res = await A().callAdmin("admin-reject-payment", {
+        registration_id: rejectTarget.id,
+        reason: reason,
+      });
+      A().toast(
+        "Pembayaran ditolak." + (res.participant_notified ? " Peserta diberi tahu via email." : " Email peserta belum terkirim (provider belum dikonfigurasi)."),
+        "success"
+      );
+      document.getElementById("reject-modal").hidden = true;
+      load();
+    } catch (e) {
+      A().toast("Gagal menolak: " + (e.message || e), "error");
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    var c = event.target.closest("[data-confirm]");
+    if (c) { confirmPayment(c.dataset.confirm); return; }
+    var rj = event.target.closest("[data-reject]");
+    if (rj) { openReject(rj.dataset.reject); return; }
+    if (event.target.closest("[data-close-modal]") || event.target.classList.contains("modal-backdrop")) {
+      document.getElementById("reject-modal").hidden = true;
+    }
+  });
+  document.getElementById("reject-confirm").addEventListener("click", submitReject);
+  document.getElementById("btn-refresh").addEventListener("click", load);
+
+  (async function init() {
+    var user;
+    try { user = await A().guard(); } catch (e) { return; }
+    A().renderChrome("verify.html", user.email);
+    load();
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Dashboard Admin · MAJALENGKA HALF MARATHON 21.1</title>
+<link rel="icon" type="image/png" sizes="512x512" href="../assets/icons/FAVICON.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="admin-shell">
+  <div class="admin-main">
+    <div class="admin-topbar">
+      <h1>Dashboard</h1>
+      <div class="topbar-actions">
+        <a class="small-button secondary" href="verify.html">Verifikasi Pembayaran</a>
+        <a class="small-button" href="registrations.html">Semua Pendaftar</a>
+      </div>
+    </div>
+
+    <div class="stat-grid" id="stat-grid">
+      <div class="stat-card"><div class="stat-label">Total Pendaftar</div><div class="stat-value" id="stat-total">–</div></div>
+      <div class="stat-card pending"><div class="stat-label">Menunggu Verifikasi</div><div class="stat-value" id="stat-pending">–</div></div>
+      <div class="stat-card confirmed"><div class="stat-label">Terkonfirmasi</div><div class="stat-value" id="stat-confirmed">–</div></div>
+      <div class="stat-card rejected"><div class="stat-label">Ditolak</div><div class="stat-value" id="stat-rejected">–</div></div>
+      <div class="stat-card tickets"><div class="stat-label">E-Ticket Diterbitkan</div><div class="stat-value" id="stat-tickets">–</div></div>
+    </div>
+
+    <div class="admin-card">
+      <h2>Pendaftaran Terbaru</h2>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>No. Registrasi</th><th>Nama</th><th>Kategori</th><th>Tanggal</th><th>Status</th></tr></thead>
+          <tbody id="recent-body">
+            <tr><td colspan="5" class="empty-state">Memuat data…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="admin-card">
+      <h2>Ringkasan Kategori</h2>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Kategori</th><th>Pendaftar</th><th>Harga</th></tr></thead>
+          <tbody id="category-body">
+            <tr><td colspan="3" class="empty-state">Memuat data…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="../config/config.js"></script>
+<script src="../js/vendor/supabase.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="../js/admin/admin-core.js"></script>
+<script>
+(async function () {
+  var user;
+  try { user = await window.AdminCore.guard(); } catch (e) { return; }
+  window.AdminCore.renderChrome("dashboard.html", user.email);
+
+  async function count(table, status) {
+    var q = window.SB.from(table).select("id", { count: "exact", head: true });
+    if (status) q = q.eq("status", status);
+    var res = await q;
+    return res.count ?? 0;
+  }
+
+  try {
+    var results = await Promise.all([
+      count("registrations"),
+      count("registrations", "pending"),
+      count("registrations", "confirmed"),
+      count("registrations", "rejected"),
+      count("tickets"),
+    ]);
+    document.getElementById("stat-total").textContent = results[0];
+    document.getElementById("stat-pending").textContent = results[1];
+    document.getElementById("stat-confirmed").textContent = results[2];
+    document.getElementById("stat-rejected").textContent = results[3];
+    document.getElementById("stat-tickets").textContent = results[4];
+  } catch (e) {
+    window.AdminCore.toast("Gagal memuat statistik: " + (e.message || e), "error");
+  }
+
+  try {
+    var recent = await window.SB
+      .from("registrations")
+      .select("registration_number, full_name, status, created_at, categories(name)")
+      .order("created_at", { ascending: false })
+      .limit(6);
+    var tbody = document.getElementById("recent-body");
+    if (!recent.data || recent.data.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty-state"><div class="es-icon">🏃</div>Belum ada pendaftaran masuk.</td></tr>';
+    } else {
+      tbody.innerHTML = recent.data.map(function (r) {
+        return "<tr>" +
+          '<td class="mono">' + window.AdminCore.esc(r.registration_number) + "</td>" +
+          "<td>" + window.AdminCore.esc(r.full_name) + "</td>" +
+          "<td>" + window.AdminCore.esc(r.categories ? r.categories.name : "-") + "</td>" +
+          "<td>" + window.AdminCore.fmtDateTime(r.created_at) + "</td>" +
+          "<td>" + window.AdminCore.statusBadge(r.status) + "</td></tr>";
+      }).join("");
+    }
+  } catch (e) {
+    document.getElementById("recent-body").innerHTML =
+      '<tr><td colspan="5" class="empty-state">Gagal memuat data.</td></tr>';
+  }
+
+  try {
+    var cats = await window.SB
+      .from("categories")
+      .select("name, price_idr, registrations(count)")
+      .order("sort_order", { ascending: true });
+    var cbody = document.getElementById("category-body");
+    if (cats.data && cats.data.length) {
+      cbody.innerHTML = cats.data.map(function (c) {
+        var n = c.registrations && c.registrations[0] ? c.registrations[0].count : 0;
+        return "<tr><td>" + window.AdminCore.esc(c.name) + "</td><td>" + n + "</td><td>" +
+          window.AdminCore.rupiah.format(c.price_idr) + "</td></tr>";
+      }).join("");
+    }
+  } catch (e) { /* ringkasan kategori bersifat opsional */ }
+})();
+</script>
+</body>
+</html>

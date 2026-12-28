@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Manajemen Pendaftar · MAJALENGKA HALF MARATHON 21.1</title>
+<link rel="icon" type="image/png" sizes="512x512" href="../assets/icons/FAVICON.png">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/app.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<div class="admin-shell">
+  <div class="admin-main">
+    <div class="admin-topbar">
+      <h1>Manajemen Pendaftar</h1>
+      <div class="topbar-actions">
+        <a class="small-button secondary" href="verify.html">Verifikasi Pembayaran</a>
+      </div>
+    </div>
+
+    <div class="admin-card">
+      <div class="filter-bar">
+        <input type="search" id="f-search" placeholder="Cari nama / no. registrasi / identitas / email…" maxlength="100">
+        <select id="f-status">
+          <option value="">Semua status</option>
+          <option value="pending">Pending</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="rejected">Rejected</option>
+        </select>
+        <select id="f-category"><option value="">Semua kategori</option></select>
+        <button class="button" id="f-apply" type="button">Terapkan</button>
+      </div>
+
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr>
+            <th>No. Registrasi</th><th>Nama</th><th>Kategori</th><th>WhatsApp</th>
+            <th>Tanggal Daftar</th><th>Status</th><th>Aksi</th>
+          </tr></thead>
+          <tbody id="reg-body"><tr><td colspan="7" class="empty-state">Memuat data…</td></tr></tbody>
+        </table>
+      </div>
+      <div class="pagination">
+        <button class="small-button secondary" id="pg-prev" type="button">← Sebelumnya</button>
+        <span id="pg-info">–</span>
+        <button class="small-button secondary" id="pg-next" type="button">Berikutnya →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="detail-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <h2 id="detail-title">Detail Pendaftar</h2>
+    <p class="modal-sub" id="detail-sub"></p>
+    <dl class="detail-grid" id="detail-grid"></dl>
+    <div class="modal-actions">
+      <a class="button secondary" id="detail-proof-link" href="#" target="_blank" rel="noopener" style="display:none">Lihat Bukti Pembayaran</a>
+      <button class="button secondary" type="button" data-close-modal>Tutup</button>
+    </div>
+  </div>
+</div>
+
+<script src="../config/config.js"></script>
+<script src="../js/vendor/supabase.js"></script>
+<script src="../js/supabase-client.js"></script>
+<script src="../js/admin/admin-core.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PAGE_SIZE = 20;
+  var page = 0;
+  var totalCount = 0;
+  var filters = { search: "", status: "", category: "" };
+
+  var A = function () { return window.AdminCore; };
+
+  function buildQuery() {
+    var q = window.SB
+      .from("registrations")
+      .select("*, categories(name), payment_proofs(file_path, file_name)", { count: "exact" })
+      .order("created_at", { ascending: false });
+    if (filters.status) q = q.eq("status", filters.status);
+    if (filters.category) q = q.eq("category_id", filters.category);
+    if (filters.search) {
+      var s = filters.search.replace(/[%,()]/g, " ").trim();
+      q = q.or(
+        "full_name.ilike.%" + s + "%,registration_number.ilike.%" + s + "%," +
+        "id_number.ilike.%" + s + "%,email.ilike.%" + s + "%"
+      );
+    }
+    return q.range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
+  }
+
+  async function load() {
+    var body = document.getElementById("reg-body");
+    body.innerHTML = '<tr><td colspan="7" class="empty-state">Memuat data…</td></tr>';
+    try {
+      var res = await buildQuery();
+      totalCount = res.count ?? 0;
+      if (!res.data || res.data.length === 0) {
+        body.innerHTML = '<tr><td colspan="7" class="empty-state"><div class="es-icon">🔍</div>Tidak ada pendaftar yang cocok.</td></tr>';
+      } else {
+        body.innerHTML = res.data.map(function (r) {
+          return "<tr>" +
+            '<td class="mono">' + A().esc(r.registration_number) + "</td>" +
+            "<td><strong>" + A().esc(r.full_name) + "</strong></td>" +
+            "<td>" + A().esc(r.categories ? r.categories.name : "-") + "</td>" +
+            "<td>" + A().esc(r.whatsapp) + "</td>" +
+            "<td>" + A().fmtDateTime(r.created_at) + "</td>" +
+            "<td>" + A().statusBadge(r.status) + "</td>" +
+            '<td><div class="row-actions"><button class="small-button secondary" type="button" data-detail="' + r.id + '">Detail</button></div></td></tr>';
+        }).join("");
+      }
+      var pages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+      document.getElementById("pg-info").textContent = "Halaman " + (page + 1) + " / " + pages + " · " + totalCount + " data";
+      document.getElementById("pg-prev").disabled = page <= 0;
+      document.getElementById("pg-next").disabled = page >= pages - 1;
+    } catch (e) {
+      body.innerHTML = '<tr><td colspan="7" class="empty-state">Gagal memuat: ' + A().esc(e.message || e) + "</td></tr>";
+    }
+  }
+
+  function detailRow(dt, dd) {
+    return "<div><dt>" + dt + "</dt><dd>" + dd + "</dd></div>";
+  }
+
+  async function openDetail(id) {
+    try {
+      var res = await window.SB
+        .from("registrations")
+        .select("*, categories(name), payment_proofs(file_path, file_name, file_size, uploaded_at), tickets(ticket_number, issued_at)")
+        .eq("id", id)
+        .single();
+      var r = res.data;
+      var birth = r.birth_date ? new Date(r.birth_date + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }) : "-";
+      document.getElementById("detail-sub").textContent = r.registration_number + " · " + r.full_name;
+      document.getElementById("detail-grid").innerHTML =
+        detailRow("Nama Lengkap", A().esc(r.full_name)) +
+        detailRow("Kategori", A().esc(r.categories ? r.categories.name : "-")) +
+        detailRow("Nominal", A().rupiah.format(r.price_idr)) +
+        detailRow("Status", A().statusBadge(r.status)) +
+        detailRow("Tempat, Tgl Lahir", A().esc(r.birth_place) + ", " + birth) +
+        detailRow("Jenis Kelamin", A().esc(r.gender)) +
+        detailRow("Identitas", A().esc(r.id_type) + " — " + A().esc(r.id_number)) +
+        detailRow("No. WhatsApp", A().esc(r.whatsapp)) +
+        detailRow("E-mail", A().esc(r.email)) +
+        detailRow("Alamat", A().esc(r.address)) +
+        detailRow("Nama BIB", A().esc(r.bib_name)) +
+        detailRow("Ukuran Jersey", A().esc(r.jersey_size)) +
+        detailRow("Kontak Darurat", A().esc(r.emergency_name) + " (" + A().esc(r.emergency_phone) + ")") +
+        detailRow("Tanggal Daftar", A().fmtDateTime(r.created_at)) +
+        (r.rejection_reason ? detailRow("Alasan Penolakan", A().esc(r.rejection_reason)) : "") +
+        (r.tickets ? detailRow("No. E-Ticket", '<span class="mono">' + A().esc(r.tickets.ticket_number) + "</span>") : "");
+
+      var link = document.getElementById("detail-proof-link");
+      if (r.payment_proofs && r.payment_proofs.file_path) {
+        try {
+          var url = await A().signedUrl("payment-proofs", r.payment_proofs.file_path, 3600);
+          link.href = url;
+          link.style.display = "";
+        } catch (e) {
+          link.style.display = "none";
+        }
+      } else {
+        link.style.display = "none";
+      }
+      document.getElementById("detail-modal").hidden = false;
+    } catch (e) {
+      A().toast("Gagal memuat detail: " + (e.message || e), "error");
+    }
+  }
+
+  document.addEventListener("click", function (event) {
+    var detailBtn = event.target.closest("[data-detail]");
+    if (detailBtn) { openDetail(detailBtn.dataset.detail); return; }
+    if (event.target.closest("[data-close-modal]") || event.target.classList.contains("modal-backdrop")) {
+      document.getElementById("detail-modal").hidden = true;
+    }
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") document.getElementById("detail-modal").hidden = true;
+  });
+
+  document.getElementById("f-apply").addEventListener("click", function () {
+    filters.search = document.getElementById("f-search").value.trim();
+    filters.status = document.getElementById("f-status").value;
+    filters.category = document.getElementById("f-category").value;
+    page = 0;
+    load();
+  });
+  document.getElementById("f-search").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") document.getElementById("f-apply").click();
+  });
+  document.getElementById("pg-prev").addEventListener("click", function () { if (page > 0) { page--; load(); } });
+  document.getElementById("pg-next").addEventListener("click", function () { page++; load(); });
+
+  (async function init() {
+    var user;
+    try { user = await A().guard(); } catch (e) { return; }
+    A().renderChrome("registrations.html", user.email);
+
+    try {
+      var cats = await window.SB.from("categories").select("id, name").order("sort_order");
+      var sel = document.getElementById("f-category");
+      (cats.data || []).forEach(function (c) {
+        var opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    } catch (e) { /* filter kategori opsional */ }
+
+    load();
+  })();
+})();
+</script>
+</body>
+</html>
